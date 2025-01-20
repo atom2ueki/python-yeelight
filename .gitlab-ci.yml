@@ -18,18 +18,18 @@ tests:
   - tox
 
 docs:
-  image: python:3.8-slim
+  image: python:3.10-slim
   before_script:
-    - pip3.8 install --upgrade pip
-    - pip3.8 install -r requirements_dev.txt
+    - pip3.10 install --upgrade pip
+    - pip3.10 install -r requirements_dev.txt
 
   script:
-  - pip3.8 install .
+  - pip3.10 install .
   - cd docs/
   - sphinx-build -b html -d build/doctrees -W source build/html
 
 pypi:
-  image: python:3.8
+  image: python:3.9
   variables:
     TWINE_USERNAME: "__token__"
   stage: release
