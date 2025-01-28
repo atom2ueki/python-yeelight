@@ -5,6 +5,8 @@
 
 ### Features
 
+* Add support for ceiling17 (YLXD59YL and YLXD60YL) [Stavros Korokithakis]
+
 * Add bulb: yeelink.light.mono6. [PaulK]
 
 
