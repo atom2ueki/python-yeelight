@@ -5,8 +5,11 @@ import json
 import logging
 import socket
 import sys
+from typing import Any
+from typing import Callable
 from typing import Dict
 from typing import Optional
+from typing import Tuple
 
 from .enums import LightType
 from .main import _command_to_send_command
@@ -64,12 +67,13 @@ class AsyncBulb(Bulb):
     def __init__(self, *args, **kwargs) -> None:
         # Asyncio
         super().__init__(*args, **kwargs)
-        self._async_callback = None
+        self._loop = asyncio.get_running_loop()
+        self._async_callback: Optional[Callable[[dict], None]] = None
         self._async_pending_commands: Dict[int, asyncio.Future] = {}
-        self._async_listen_task = None
-        self._async_reconnect_task = None
-        self._async_writer = None
-        self._async_reader = None
+        self._async_listen_task: Optional[asyncio.Task] = None
+        self._async_reconnect_task: Optional[asyncio.Task] = None
+        self._async_writer: Optional[asyncio.StreamWriter] = None
+        self._async_reader: Optional[asyncio.StreamReader] = None
         self._async_cmd_id = 0
         self._async_command_lock = asyncio.Lock()
         self._socket_backoff = False
@@ -85,18 +89,26 @@ class AsyncBulb(Bulb):
         # unless we are currently activating music mode
         # this prevents sending a command while we are trying to connect
         # and causing a hang while waiting for the response
-        if self._async_command_lock.locked() and method == "set_music":
+        writer_before_lock = self._async_writer
+        was_locked = self._async_command_lock.locked()
+        if was_locked and method == "set_music":
             command_lock = contextlib.AsyncExitStack()
         else:
             command_lock = self._async_command_lock
         async with command_lock:
+            if was_locked and self._async_writer is not writer_before_lock:
+                # If the writer changed, it means we dropped the connection
+                # while waiting for the lock
+                raise BulbException(
+                    "The connection was closed while waiting for the lock"
+                )
             if self._music_mode_state:
-                await self._async_send_command(method, params, create_future=False)
+                self._async_send_command(method, params, create_future=False)
                 # We can't check if it worked, so we just assume it did
                 if self._async_callback:
                     self._async_callback({"result": ["ok"]})
                 return {"result": ["ok"]}
-            future = await self._async_send_command(method, params)
+            _, future = self._async_send_command(method, params)
             async with asyncio_timeout(TIMEOUT):
                 response = await future
 
@@ -105,17 +117,29 @@ class AsyncBulb(Bulb):
 
         return response
 
-    async def _async_send_command(self, method, params, create_future=True):
-        """Send the command."""
+    def _async_send_command(
+        self, method: str, params: Any, create_future: bool = True
+    ) -> Tuple[int, Optional[asyncio.Future]]:
+        """
+        Send the command asynchronously.
+
+        This function is not meant to be called directly. Use async_send_command instead.
+
+        This function must be called within the event loop.
+        """
+        if not self._async_writer:
+            raise BulbException("The write socket is closed")
+
         self._async_cmd_id += 1
         request_id = self._async_cmd_id
+        future: Optional[asyncio.Future] = None
 
         if create_future:
-            future = asyncio.Future()
+            future = self._loop.create_future()
             self._async_pending_commands[request_id] = future
 
-            def clean_up(future):
-                if future.cancelled():
+            def clean_up(future: asyncio.Future) -> None:
+                if future.done():
                     self._async_pending_commands.pop(request_id, None)
 
             future.add_done_callback(clean_up)
@@ -123,11 +147,9 @@ class AsyncBulb(Bulb):
         command = {"id": request_id, "method": method, "params": params}
         request = (json.dumps(command, separators=(",", ":")) + "\r\n").encode("utf8")
         _LOGGER.debug("%s: > %s", self, request)
-        if not self._async_writer:
-            raise BulbException("The write socket is closed")
         self._async_writer.write(request)
         _LOGGER.debug("%s: Finished _async_send_command", self)
-        return future if create_future else request_id
+        return request_id, future
 
     async def _async_run_listen(self):
         """Backend for async_listen."""
@@ -241,7 +263,7 @@ class AsyncBulb(Bulb):
                     self,
                     PING_INTERVAL + TIMEOUT,
                 )
-                ping_id = await self._async_send_command(
+                ping_id, _ = self._async_send_command(
                     "get_prop", ["power"], create_future=False
                 )
                 continue
@@ -273,20 +295,21 @@ class AsyncBulb(Bulb):
                 return
 
             try:
-                decoded_line = json.loads(line.decode("utf8").rstrip())
+                decoded_line: Dict[str, Any] = json.loads(line.decode("utf8").rstrip())
             except ValueError:
                 _LOGGER.error("%s: Invalid data: %s", self, line)
                 continue
 
             if "id" in decoded_line:
                 future = self._async_pending_commands.pop(decoded_line["id"], None)
-                if future:
+                if future and not future.done():
                     future.set_result(decoded_line)
                 elif decoded_line["id"] == ping_id:
                     _LOGGER.debug("%s: Ping result received: %s", self, decoded_line)
                     data = {"power": decoded_line["result"][0]}
                     self._set_last_properties(data, update=True)
                     data[KEY_CONNECTED] = True
+                    assert self._async_callback is not None
                     self._async_callback(data)
                     continue
 
@@ -310,14 +333,17 @@ class AsyncBulb(Bulb):
             # Update notification received
             _LOGGER.debug("%s: New props received: %s", self, decoded_line)
             self._set_last_properties(decoded_line["params"], update=True)
-            data = decoded_line["params"]
-            data.update({KEY_CONNECTED: True})
+            decoded_data: Dict[str, Any] = decoded_line["params"]
+            decoded_data.update({KEY_CONNECTED: True})
             try:
-                self._async_callback(data)
+                assert self._async_callback is not None
+                self._async_callback(decoded_data)
             except Exception:  # pylint: disable=broad-except
                 _LOGGER.exception("Error while processing external callback")
 
-    def _async_connected(self, writer, reader):
+    def _async_connected(
+        self, writer: asyncio.StreamWriter, reader: asyncio.StreamReader
+    ) -> None:
         """Called when we are successfully connected to the bulb."""
         self._async_cmd_id = 0
         self._async_writer = writer
@@ -363,7 +389,10 @@ class AsyncBulb(Bulb):
             self._async_listen_task = None
 
     async def _async_close_reader_writer(self):
-        self._async_pending_commands = {}
+        for pending in list(self._async_pending_commands.values()):
+            if not pending.done():
+                pending.set_exception(BulbException("Connection closed"))
+        self._async_pending_commands.clear()
         if self._async_writer:
             # This is called both in async_stop_listening and
             # when the connection is dropped. Clear out the writer
@@ -741,7 +770,7 @@ class AsyncBulb(Bulb):
                 # without ever fetching properties beforehand
                 await self.async_get_properties()
 
-            future = asyncio.Future()
+            future = self._loop.create_future()
 
             # The bulb doesn't send anything in music mode
 
