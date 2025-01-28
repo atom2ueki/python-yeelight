@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### Fixes
+
+* Ensure pending futures are resolved when connection is closed. [J. Nick Koston]
+
+
+## v0.7.15 (2025-01-28)
+
 ### Features
 
 * Add support for ceiling17 (YLXD59YL and YLXD60YL) [Stavros Korokithakis]
