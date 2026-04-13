@@ -376,7 +376,7 @@ def _command(f, *args, **kw):
             *f(*args, **kw),
             kw.get("effect", self.effect),
             kw.get("duration", self.duration),
-            kw.get("power_mode", self.power_mode)
+            kw.get("power_mode", self.power_mode),
         )
     )
     result = cmd.get("result", [])
@@ -1025,6 +1025,18 @@ class Bulb(object):
         return "toggle", [], dict(kwargs, light_type=light_type)
 
     @_command
+    def bg_toggle(self, light_type=LightType.Main, **kwargs):
+        """
+        Toggle the background bulb on or off.
+
+        :param yeelight.LightType light_type: Light type to control.
+        """
+        return self._bg_toggle(light_type=light_type, **kwargs)
+
+    def _bg_toggle(self, light_type=LightType.Main, **kwargs):
+        return "bg_toggle", [], dict(kwargs, light_type=light_type)
+
+    @_command
     def dev_toggle(self, **kwargs):
         """Toggle the main light and the ambient on or off."""
         return self._dev_toggle(**kwargs)
@@ -1135,6 +1147,7 @@ class Bulb(object):
             * **minutes** (*int*)        – The minutes to wait before automatically turning the light off.
 
         :param yeelight.LightType light_type: Light type to control.
+
         """
         return self._set_scene(scene_class, *args, light_type=light_type, **kwargs)
 
