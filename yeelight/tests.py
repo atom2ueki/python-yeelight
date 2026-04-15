@@ -1,28 +1,15 @@
 import json
-import os
-import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
-if sys.version_info >= (3, 3):
-    import unittest.mock as mock
-else:
-    import mock
-
-from yeelight import Bulb, BulbType
-from yeelight import enums
-from yeelight import Flow
-from yeelight import flows
-from yeelight import TemperatureTransition
-from yeelight.enums import LightType
-from yeelight.enums import SceneClass
+from yeelight import Bulb, BulbType, Flow, TemperatureTransition, enums, flows
+from yeelight.enums import LightType, SceneClass
 from yeelight.flow import Action
 
-sys.path.insert(0, os.path.abspath(__file__ + "/../.."))
 
-
-class SocketMock(object):
+class SocketMock:
     def __init__(self, received=b'{"id": 0, "result": ["ok"]}'):
         self.received = received
 

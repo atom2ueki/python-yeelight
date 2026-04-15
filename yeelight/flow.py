@@ -21,7 +21,7 @@ class Action(Enum):
     off = 2
 
 
-class Flow(object):
+class Flow:
     actions = Action
 
     def __init__(self, count=0, action=Action.recover, transitions=None):
@@ -42,6 +42,7 @@ class Flow(object):
         :param list transitions: A list of :py:class:`FlowTransition
                                  <yeelight.FlowTransition>` instances that
                                  describe the flow transitions to perform.
+
         """
         if transitions is None:
             transitions = []
@@ -79,7 +80,7 @@ class Flow(object):
         return self.count * len(self.transitions), self.action.value, self.expression
 
 
-class FlowTransition(object):
+class FlowTransition:
     """A single transition in the flow."""
 
     def as_list(self):

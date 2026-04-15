@@ -62,5 +62,6 @@ target/
 
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .idea/
-poetry.lock
+uv.lock

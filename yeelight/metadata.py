@@ -1,14 +1,10 @@
-# -*- coding: utf-8 -*-
 """
 Project metadata.
 
 Information describing the project.
 """
-try:
-    from importlib.metadata import metadata
-except ImportError:
-    from importlib_metadata import metadata  # type: ignore
 
+from importlib.metadata import metadata
 
 # The package name, which is also the "UNIX name" for the project.
 package = "yeelight"
@@ -22,4 +18,4 @@ authors_string = ", ".join(authors)
 emails = ["hi@stavros.io"]
 license = "BSD"
 copyright = "2016 " + authors_string
-url = "https://gitlab.com/stavros/python-yeelight"
+url = "https://github.com/atom2ueki/python-yeelight"

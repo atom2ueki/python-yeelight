@@ -1,21 +1,13 @@
-# encoding: utf8
 import asyncio
 import contextlib
 import json
 import logging
 import socket
 import sys
-from typing import Any
-from typing import Callable
-from typing import Dict
-from typing import Optional
-from typing import Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from .enums import LightType
-from .main import _command_to_send_command
-from .main import Bulb
-from .main import BulbException
-from .main import DEFAULT_PROPS
+from .main import DEFAULT_PROPS, Bulb, BulbException, _command_to_send_command
 
 if sys.version_info[:2] < (3, 11):
     from async_timeout import timeout as asyncio_timeout
@@ -672,6 +664,7 @@ class AsyncBulb(Bulb):
             * **minutes** (*int*)        – The minutes to wait before automatically turning the light off.
 
         :param yeelight.LightType light_type: Light type to control.
+
         """
         return self._set_scene(scene_class, *args, light_type=light_type, **kwargs)
 

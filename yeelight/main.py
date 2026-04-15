@@ -1,26 +1,19 @@
-# encoding: utf8
 import colorsys
 import json
 import logging
 import socket
+from urllib.parse import urlparse
 
-from .decorator import decorator  # type: ignore
-from .enums import BulbType
-from .enums import LightType
-from .enums import PowerMode
-from .enums import SceneClass
+from decorator import decorator
+
+from .enums import BulbType, LightType, PowerMode, SceneClass
 from .flow import Flow
-from .ssdp_discover import filter_lower_case_keys
-from .ssdp_discover import parse_capabilities
-from .ssdp_discover import send_discovery_packet
-from .utils import _clamp
-from .utils import rgb_to_yeelight
-
-
-try:
-    from urllib.parse import urlparse
-except ImportError:
-    from urlparse import urlparse  # type: ignore
+from .ssdp_discover import (
+    filter_lower_case_keys,
+    parse_capabilities,
+    send_discovery_packet,
+)
+from .utils import _clamp, rgb_to_yeelight
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -437,7 +430,7 @@ class BulbException(Exception):
     pass
 
 
-class Bulb(object):
+class Bulb:
     def __init__(
         self,
         ip,
